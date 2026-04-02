@@ -1,0 +1,2 @@
+recursive-include tools/cfgs *.yaml
+include README.md LICENSE

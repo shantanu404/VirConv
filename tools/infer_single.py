@@ -33,7 +33,7 @@ def build_mm_points(lidar_bin: Path) -> np.ndarray:
     return mm
 
 
-def prepare_batch(cfg_file: Path, image_path: Path, calib_path: Path, lidar_path: Path, device: torch.device):
+def prepare_batch(cfg_file: Path, image_path: Path, calib_path: Path, lidar_path: Path, device: torch.device, data_root: Path = None):
     """
     Load config/dataset/model inputs and return a single-item batch ready for inference.
 
@@ -56,6 +56,9 @@ def prepare_batch(cfg_file: Path, image_path: Path, calib_path: Path, lidar_path
     logger = common_utils.create_logger()
 
     # Dataset only used for preprocessing utilities (voxelization, feature encoding, etc.)
+    if data_root is not None:
+        cfg.DATA_CONFIG.DATA_PATH = str(data_root.resolve())
+
     dataset = KittiDatasetMM(
         dataset_cfg=cfg.DATA_CONFIG,
         class_names=cfg.CLASS_NAMES,
@@ -132,16 +135,19 @@ def format_outputs(pred_dicts, batch_dict):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Single-sample inference for VirConv-L on KITTI inputs')
-    parser.add_argument('--image', required=True, type=Path, help='Path to KITTI image_2 PNG')
-    parser.add_argument('--calib', required=True, type=Path, help='Path to KITTI calibration txt')
-    parser.add_argument('--lidar', required=True, type=Path, help='Path to KITTI velodyne .bin')
-    parser.add_argument('--cfg_file', type=Path, default=Path('tools/cfgs/models/kitti/VirConv-L.yaml'))
-    parser.add_argument('--ckpt', type=Path, default=None,
-                        help='Checkpoint path. If omitted, picks VirConv-L2.pth for spconv>=2 else VirConv-L.pth')
-    parser.add_argument('--cpu', action='store_true', help='Force CPU inference')
-    parser.add_argument('--save_vis', type=Path, default=None,
-                        help='Optional output path to save image with 2D bbox overlay')
+parser = argparse.ArgumentParser(description='Single-sample inference for VirConv-L on KITTI inputs')
+parser.add_argument('--image', required=True, type=Path, help='Path to KITTI image_2 PNG')
+parser.add_argument('--calib', required=True, type=Path, help='Path to KITTI calibration txt')
+parser.add_argument('--lidar', required=True, type=Path, help='Path to KITTI velodyne .bin')
+default_cfg = Path(__file__).parent / 'cfgs' / 'models' / 'kitti' / 'VirConv-L.yaml'
+parser.add_argument('--cfg_file', type=Path, default=default_cfg)
+parser.add_argument('--data_root', type=Path, default=None,
+                    help='Override DATA_CONFIG.DATA_PATH (root of KITTI set).')
+parser.add_argument('--ckpt', type=Path, default=None,
+                    help='Checkpoint path. If omitted, picks VirConv-L2.pth for spconv>=2 else VirConv-L.pth')
+parser.add_argument('--cpu', action='store_true', help='Force CPU inference')
+parser.add_argument('--save_vis', type=Path, default=None,
+                    help='Optional output path to save image with 2D bbox overlay')
     args = parser.parse_args()
 
     device = torch.device('cpu') if args.cpu or not torch.cuda.is_available() else torch.device('cuda')
@@ -162,6 +168,7 @@ def main():
         calib_path=args.calib,
         lidar_path=args.lidar,
         device=device,
+        data_root=args.data_root,
     )
 
     model = build_network(

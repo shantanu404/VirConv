@@ -1,0 +1,7 @@
+.devcontainer
+__pycache__
+*.pth
+*.so
+output
+results
+data

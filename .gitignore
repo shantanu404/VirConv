@@ -1,5 +1,7 @@
 .devcontainer
 __pycache__
+build
+*.egg-info
 *.pth
 *.so
 output
